@@ -274,6 +274,7 @@ Auto mode skips the whole extract-review-save workflow above. Pick **Auto — ma
 
 - **Where to select it.** It's a third option in the same dropdown as your saved presets, next to `None`: `Auto — match this document's style`.
 - **Cost.** Exactly one extra LLM call, on the job's own provider/model, run before the first chunk. While it runs, the progress header reads **Preparing (auto glossary/style)** and the bar stays at 0% — there is no chunk to advance yet.
+- **The edges of the book are skipped.** The first and last 10% of the text are left out of the sample, so blurbs, copyright pages and author's notes rarely shape the rules. Documents too short to fill the sample without them are read from the start.
 - **Nothing is reviewed, nothing is saved.** The assembled instructions live only inside that job (and its checkpoint): resuming an interrupted job reuses the same derived style rather than recomputing it, so the voice doesn't shift partway through a resumed book.
 - **An explicit preset always wins.** Select a real, saved style and Auto is ignored for that job.
 - **Runs in refine-only mode too**, unlike auto-glossary (see [docs/GLOSSARY.md](GLOSSARY.md#auto-mode)): the already-translated text is sampled directly, with the source language treated as the target language, so the derived rules describe "keep this text's own voice" rather than a source-to-target change.
