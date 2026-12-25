@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import textwrap
 from pathlib import Path
 from typing import Any, Callable
 
@@ -446,7 +447,7 @@ def _merge_glossary_result(fragment: dict, result: Any, log) -> None:
             log,
             "auto_glossary",
             f"🧠 Auto glossary: {len(terms)} terms extracted from {excerpts} "
-            f"excerpts of this document.",
+            f"excerpts of this document.\n{_describe_glossary(terms, metadata)}",
         )
     else:
         _safe_log(
@@ -454,6 +455,16 @@ def _merge_glossary_result(fragment: dict, result: Any, log) -> None:
             "auto_glossary",
             "⚠️ Auto glossary: no usable terms found — translating without a glossary.",
         )
+
+
+def _describe_glossary(terms: dict, metadata: dict) -> str:
+    """One "source → target (category, gender)" line per term, for the job log."""
+    lines = []
+    for source, target in terms.items():
+        entry = metadata.get(source, {})
+        details = ", ".join(entry[key] for key in ("category", "gender") if entry.get(key))
+        lines.append(f"  {source} → {target}" + (f" ({details})" if details else ""))
+    return "\n".join(lines)
 
 
 def _merge_style_result(fragment: dict, result: Any, log) -> None:
@@ -476,7 +487,8 @@ def _merge_style_result(fragment: dict, result: Any, log) -> None:
         _safe_log(
             log,
             "auto_style",
-            f"🧠 Auto style: {kept} rules extracted from {excerpts} excerpts of this document.",
+            f"🧠 Auto style: {kept} rules extracted from {excerpts} excerpts of this document.\n"
+            f"{textwrap.indent(translation or refinement, '  ')}",
         )
     else:
         _safe_log(

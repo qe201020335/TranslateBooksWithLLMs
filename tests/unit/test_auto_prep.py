@@ -477,6 +477,9 @@ class TestBuildAutoPromptOptions:
         assert "a glossary and style instructions" in messages["auto_prep_start"]
         assert messages["auto_glossary"].startswith("🧠 Auto glossary: 1 terms extracted from")
         assert messages["auto_style"].startswith("🧠 Auto style: 1 rules extracted from")
+        # Nobody reviews these results: the log shows exactly what is applied.
+        assert "\n  Cloud Sect → Secte des Nuages (organization)" in messages["auto_glossary"]
+        assert f"\n  - {UNFLAGGED_RULE['instruction']}." in messages["auto_style"]
 
     @pytest.mark.asyncio
     async def test_empty_results_log_the_warning_variant(self):
