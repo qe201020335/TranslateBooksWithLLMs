@@ -28,6 +28,10 @@ FULL_TEXT_CAP: int = 5_000_000
 # it as a discontinuity hint without us needing to change the prompt.
 EXCERPT_SEPARATOR: str = '\n\n[…]\n\n'
 
+# Share of a book ignored at each end by `skip_edges`: blurbs, copyright pages
+# and author's notes would otherwise always fill the first and last excerpts.
+EDGE_SKIP: float = 0.10
+
 _OPF_NS = {
     'opf': 'http://www.idpf.org/2007/opf',
     'container': 'urn:oasis:names:tc:opendocument:xmlns:container',
@@ -166,6 +170,27 @@ def extract_full_text(file_data: bytes, filename: str, hard_cap: int = FULL_TEXT
     if ext == '.pdf':
         return _extract_pdf_full_text(file_data, hard_cap)
     return None
+
+
+def skip_edges(text: str, min_chars: int) -> str:
+    """Drop EDGE_SKIP of `text` at each end, cutting at nearby whitespace.
+
+    Returned untouched when fewer than `min_chars` would remain: in a short
+    document every character is worth sampling.
+    """
+    skip = int(len(text) * EDGE_SKIP)
+    if len(text) - 2 * skip < min_chars:
+        return text
+    start, end = skip, len(text) - skip
+    # Move outwards (80 characters at most, as take_distributed_samples does)
+    # so no word is cut and the result still holds `min_chars`.
+    space = text.rfind(' ', max(0, start - 80), start)
+    if space != -1:
+        start = space + 1
+    space = text.find(' ', end, end + 80)
+    if space != -1:
+        end = space
+    return text[start:end]
 
 
 def take_distributed_samples(

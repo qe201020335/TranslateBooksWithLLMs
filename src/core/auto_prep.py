@@ -46,9 +46,6 @@ GLOSSARY_MAX_TERMS = 60          # cap on injected terms (prompt-budget guard)
 STYLE_MAX_CHARS = 10000          # == custom_instruction_routes._EXTRACT_DEFAULT_MAX_CHARS
 STYLE_SAMPLE_COUNT = 6           # == custom_instruction_routes._EXTRACT_DEFAULT_SAMPLE_COUNT
 STYLE_MIN_SAMPLE_SIZE = 1200     # == custom_instruction_routes._EXTRACT_MIN_SAMPLE_SIZE
-# Share of the text ignored at each end before sampling: blurbs, copyright pages
-# and author's notes would otherwise always fill the first and last excerpts.
-STYLE_EDGE_SKIP = 0.10
 AUTO_PREP_CONTEXT_WINDOW = 16384 # == custom_instruction_routes._EXTRACT_CONTEXT_WINDOW
 AUTO_PREP_TIMEOUT_S = 420        # hard wall-clock ceiling for both passes together
 
@@ -252,33 +249,12 @@ async def auto_glossary(
         return {}, {}, excerpt_count, warnings
 
 
-def _skip_book_edges(text: str) -> str:
-    """Drop STYLE_EDGE_SKIP of `text` at each end, cutting at nearby whitespace.
-
-    Returned untouched when the remainder would not fill STYLE_MAX_CHARS: in a
-    short document every character is worth sampling.
-    """
-    skip = int(len(text) * STYLE_EDGE_SKIP)
-    if len(text) - 2 * skip < STYLE_MAX_CHARS:
-        return text
-    start, end = skip, len(text) - skip
-    # Move outwards (80 characters at most, as take_distributed_samples does)
-    # so no word is cut and the result still fills the budget.
-    space = text.rfind(" ", max(0, start - 80), start)
-    if space != -1:
-        start = space + 1
-    space = text.find(" ", end, end + 80)
-    if space != -1:
-        end = space
-    return text[start:end]
-
-
 async def auto_style(
     text: str, source_language: str, target_language: str, llm_client
 ) -> tuple[str | None, str | None, int, list[str]]:
     """One style-extraction pass over distributed excerpts of `text`.
 
-    Samples with take_distributed_samples(_skip_book_edges(text), STYLE_MAX_CHARS,
+    Samples with take_distributed_samples(skip_edges(text, STYLE_MAX_CHARS), STYLE_MAX_CHARS,
     STYLE_SAMPLE_COUNT, min_sample_size=STYLE_MIN_SAMPLE_SIZE), calls
     `extract_style(sample, mode="source", source_language, target_language,
     llm_client, max_chars=STYLE_MAX_CHARS)`, keeps ONLY rules whose `flags` list
@@ -313,7 +289,7 @@ async def _auto_style_pass(
 
     try:
         sample, excerpt_count = document_sampler.take_distributed_samples(
-            _skip_book_edges(text),
+            document_sampler.skip_edges(text, STYLE_MAX_CHARS),
             STYLE_MAX_CHARS,
             STYLE_SAMPLE_COUNT,
             min_sample_size=STYLE_MIN_SAMPLE_SIZE,

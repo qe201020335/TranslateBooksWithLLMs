@@ -15,7 +15,11 @@ from src.core.glossary.name_scan import (
     find_recurring_names,
     take_glossary_samples,
 )
-from src.utils.document_sampler import EXCERPT_SEPARATOR, take_distributed_samples
+from src.utils.document_sampler import (
+    EXCERPT_SEPARATOR,
+    skip_edges,
+    take_distributed_samples,
+)
 
 FILLER = "the road went on and on through the quiet hills under a grey sky. "
 
@@ -87,9 +91,40 @@ class TestTakeGlossarySamples:
     def test_no_names_falls_back_to_distributed_samples(self):
         text = FILLER * 2000
         joined, count, targeted = take_glossary_samples(text, 6000, 10, 500)
-        assert (joined, count) == take_distributed_samples(text, 6000, 10, 500)
+        assert (joined, count) == take_distributed_samples(
+            skip_edges(text, 6000), 6000, 10, 500)
         assert targeted == 0
 
+    def test_latin_words_in_japanese_text_do_not_shrink_the_sample(self):
+        story = "彼は静かに窓の外を見つめていた。雨が降り続いている。" * 100
+        text = (story + "画面には「Status」と表示された。") * 30
+        assert find_recurring_names(text) == []
+        joined, count, targeted = take_glossary_samples(text, 6000, 10, 500)
+        assert (count, targeted) == (10, 0)
+        assert len(joined) >= 6000
+
+    def test_japanese_front_and_back_matter_are_not_sampled(self):
+        text = "序" * 5000 + "本" * 90000 + "跋" * 5000
+        joined, _, _ = take_glossary_samples(text, 6000, 10, 500)
+        assert "本" in joined
+        assert "序" not in joined and "跋" not in joined
+
+
+class TestSkipEdges:
+    def test_does_not_cut_words(self):
+        trimmed = skip_edges("narrative " * 5000, 10000)
+        assert len(trimmed) < 41000
+        assert set(trimmed.split()) == {"narrative"}
+
+    def test_text_without_spaces(self):
+        assert len(skip_edges("字" * 100000, 10000)) == 80000
+
+    def test_short_text_is_untouched(self):
+        text = "x" * 10500
+        assert skip_edges(text, 10000) == text
+
+
+class TestTargetedSamples:
     def test_secondary_character_missed_by_even_spacing_is_reached(self):
         # Ignatius only lives in a short stretch of a long book.
         middle = "Then the guide spoke with Ignatius by the fire. " * 4

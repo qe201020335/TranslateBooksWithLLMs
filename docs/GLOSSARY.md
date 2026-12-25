@@ -550,7 +550,7 @@ For long files, sending the full text would blow past the model's context. Inste
 
 Evenly-spaced excerpts alone see about 1% of a novel: they catch the main cast but rarely a secondary character who only appears in a few chapters. On two real books, the targeted windows raised how many of the 60 most frequent names appear in the sample from 29 to 44 and from 14 to 36, for the same `Total chars`. Shorter windows fit more names but read like a list, and models then tend to copy the names untranslated.
 
-The scan only works for scripts with letter case. For Chinese, Japanese, Korean, Thai, Arabic and other uncased sources, and for German (which capitalizes every noun, so capitals say nothing about names), it finds nothing and the sample falls back to `Samples` evenly-spaced excerpts covering the whole budget. Each excerpt must then be at least 500 chars; if the budget cannot afford that many samples, the count is reduced and a warning is shown above the candidates table.
+The scan only works for scripts with letter case. For Chinese, Japanese, Korean, Thai, Arabic and other uncased sources, and for German (which capitalizes every noun, so capitals say nothing about names), it finds nothing and the sample falls back to `Samples` evenly-spaced excerpts covering the whole budget. A few Latin words in such a text do not change this. Each excerpt must then be at least 500 chars; if the budget cannot afford that many samples, the count is reduced and a warning is shown above the candidates table. These excerpts leave out the first and last 10% of the book (blurbs, copyright pages, author's notes), unless too little text would remain.
 
 ### How extraction works
 

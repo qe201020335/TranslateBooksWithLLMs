@@ -349,18 +349,6 @@ class TestAutoStyle:
         assert "foreword" not in client.prompts[0]
         assert "afterword" not in client.prompts[0]
 
-    def test_edge_skip_does_not_cut_words(self):
-        trimmed = auto_prep._skip_book_edges("narrative " * 5000)
-        assert len(trimmed) < 41000
-        assert set(trimmed.split()) == {"narrative"}
-
-    def test_edge_skip_handles_text_without_spaces(self):
-        assert len(auto_prep._skip_book_edges("字" * 100000)) == 80000
-
-    def test_edge_skip_leaves_short_text_untouched(self):
-        text = "x" * (auto_prep.STYLE_MAX_CHARS + 500)
-        assert auto_prep._skip_book_edges(text) == text
-
 
 # ---------------------------------------------------------------------------
 # 6 & 7. build_auto_prompt_options

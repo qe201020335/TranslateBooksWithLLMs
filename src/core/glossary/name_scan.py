@@ -76,8 +76,8 @@ class NameCandidate:
 def find_recurring_names(text: str) -> list[NameCandidate]:
     """Return recurring capitalized words, most frequent first.
 
-    Returns [] when the text has no usable case signal (uncased script, or
-    capitals on most nouns).
+    Returns [] when the text has no usable case signal (mostly uncased script,
+    or capitals on most nouns).
     """
     if not text:
         return []
@@ -85,11 +85,17 @@ def find_recurring_names(text: str) -> list[NameCandidate]:
     stats: dict[str, NameCandidate] = {}
     total_words = 0
     capitalized_mid = 0
+    total_chars = 0
+    uncased_chars = 0
 
     lowercase: dict[str, int] = {}
 
     for match in _WORD_RE.finditer(text):
         total_words += 1
+        first = match.group()[0]
+        total_chars += len(match.group())
+        if first.lower() == first.upper():
+            uncased_chars += len(match.group())
         word = _POSSESSIVE_RE.sub("", match.group())
         if word.islower():
             lowercase[word] = lowercase.get(word, 0) + 1
@@ -111,6 +117,10 @@ def find_recurring_names(text: str) -> list[NameCandidate]:
         if not initial:
             candidate.mid_sentence += 1
 
+    # A few Latin words in a Japanese or Chinese book ("Status", "Episode 1") are
+    # not its cast: targeting them would leave most of the budget unused.
+    if uncased_chars * 2 > total_chars:
+        return []
     if not total_words or capitalized_mid / total_words > MAX_CAPITALIZED_SHARE:
         return []
 
@@ -136,10 +146,11 @@ def take_glossary_samples(
     around each recurring name they missed.
 
     Returns ``(joined_excerpts, excerpt_count, names_targeted)``. When the scan
-    finds no names, this is exactly ``take_distributed_samples`` with
-    ``names_targeted == 0``. Otherwise the joined text, separators included,
-    stays within ``total_budget``: `suggest_terms` truncates anything longer,
-    which would silently drop the last windows.
+    finds no names, this is ``take_distributed_samples`` over the text without its
+    edges (`document_sampler.skip_edges`), with ``names_targeted == 0``.
+    Otherwise the joined text, separators included, stays within
+    ``total_budget``: `suggest_terms` truncates anything longer, which would
+    silently drop the last windows.
     """
     if len(text) <= total_budget:
         return text, 1, 0
@@ -147,8 +158,8 @@ def take_glossary_samples(
     names = find_recurring_names(text)
     if not names:
         joined, count = document_sampler.take_distributed_samples(
-            text, total_budget, num_samples, min_sample_size=min_sample_size,
-            separator=separator,
+            document_sampler.skip_edges(text, total_budget), total_budget, num_samples,
+            min_sample_size=min_sample_size, separator=separator,
         )
         return joined, count, 0
 
