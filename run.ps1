@@ -38,6 +38,32 @@ $ErrorActionPreference = 'Stop'
 # Exit codes are checked below, so one failed file doesn't stop the batch.
 $PSNativeCommandUseErrorActionPreference = $false
 
+# File names can have 255 UTF-8 bytes on Linux, or 255 characters on Windows.
+function Get-NameLength([string] $Name) {
+    if ($IsWindows) { $Name.Length } else { [Text.Encoding]::UTF8.GetByteCount($Name) }
+}
+
+# Returns the name unchanged if it fits with the suffix. Otherwise shortens it and
+# adds a hash of the full name, so similar titles stay different on every run.
+function Get-OutputBaseName([string] $BaseName, [string] $FileExtension) {
+    $room = 255 - (Get-NameLength "$Suffix.partial$FileExtension")
+    if ((Get-NameLength $BaseName) -le $room) {
+        return $BaseName
+    }
+
+    $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($BaseName))
+    $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.Substring(0, 8)
+    $room -= $hash.Length + 1
+    $short = ''
+    foreach ($rune in $BaseName.EnumerateRunes()) {
+        $character = $rune.ToString()
+        $room -= Get-NameLength $character
+        if ($room -lt 0) { break }
+        $short += $character
+    }
+    return "${short}~${hash}"
+}
+
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'translate.py'))) {
     throw "translate.py not found in $PSScriptRoot. Put this script in the repo folder."
 }
@@ -86,9 +112,10 @@ try {
         $file = $files[$i]
         $relativePath = [IO.Path]::GetRelativePath($inputRoot, $file.FullName)
         $targetFolder = [IO.Path]::GetDirectoryName([IO.Path]::Combine($outputRoot, $relativePath))
-        $target = [IO.Path]::Combine($targetFolder, "$($file.BaseName)$Suffix$($file.Extension)")
+        $outputName = Get-OutputBaseName $file.BaseName $file.Extension
+        $target = [IO.Path]::Combine($targetFolder, "$outputName$Suffix$($file.Extension)")
         # Only a finished file gets the final name, so an interrupted one is never skipped.
-        $partial = [IO.Path]::Combine($targetFolder, "$($file.BaseName)$Suffix.partial$($file.Extension)")
+        $partial = [IO.Path]::Combine($targetFolder, "$outputName$Suffix.partial$($file.Extension)")
         $label = "[$($i + 1)/$($files.Count)] $relativePath"
 
         if (Test-Path -LiteralPath $target) {
@@ -103,7 +130,7 @@ try {
             Remove-Item -LiteralPath $partial
         }
 
-        uv run translate.py -i $file.FullName -o $partial --strict --auto-glossary --auto-style 
+        uv run translate.py -i $file.FullName -o $partial --strict --auto-glossary --auto-style
         $exitCode = $LASTEXITCODE
 
         if ($exitCode -eq 0 -and (Test-Path -LiteralPath $partial)) {
