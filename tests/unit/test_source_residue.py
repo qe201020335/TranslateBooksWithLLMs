@@ -98,6 +98,29 @@ class TestDetector:
         assert detect_source_residue(
             "彼は扉を開けた。", "他打开了门。", "Japanese", "Chinese (Simplified)") is None
 
+    @pytest.mark.parametrize("separator", ["ー" * 21, "・" * 21, "ー ・ " * 10, "゛゜" * 10])
+    def test_kana_block_separators_are_not_residue(self, separator):
+        assert detect_source_residue(
+            separator, separator, "Japanese", "Chinese") is None
+        assert detect_source_residue(
+            f"彼は扉を開けた。\n{separator}\n風が冷たかった。",
+            f"他打开了门。\n{separator}\n风很冷。",
+            "Japanese", "Chinese") is None
+
+    def test_long_vowel_marks_inside_words_still_count(self):
+        text = "スーパーマーケット"
+        report = detect_source_residue(text, text, "Japanese", "Chinese")
+        assert report is not None and report.blocking
+        assert report.residue_units == len(text)
+
+    def test_text_next_to_a_separator_is_still_flagged(self):
+        separator = "ー" * 21
+        report = detect_source_residue(
+            f"{separator}\nとてもさむかった。", f"{separator}\nとてもさむかった。",
+            "Japanese", "Chinese")
+        assert report is not None and report.blocking
+        assert report.sample == "とてもさむかった"
+
     def test_unknown_language_disables_the_check(self):
         assert detect_source_residue("안녕하세요 여러분 반갑습니다", "안녕하세요 여러분 반갑습니다",
                                      "Korean", "Auto") is None

@@ -75,13 +75,20 @@ _SCRIPT_RANGES: Dict[str, Tuple[Tuple[int, int], ...]] = {
     "khmer": ((0x1780, 0x17FF),),
     "ethiopic": ((0x1200, 0x137F),),
     "hangul": ((0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7A3)),
-    "kana": ((0x3040, 0x309F), (0x30A0, 0x30FF), (0x31F0, 0x31FF)),
+    # Without the punctuation of the kana blocks: standalone voicing marks
+    # (U+309B-309C), double hyphen (U+30A0) and middle dot (U+30FB).
+    "kana": ((0x3040, 0x309A), (0x309D, 0x309F), (0x30A1, 0x30FA),
+             (0x30FC, 0x30FF), (0x31F0, 0x31FF)),
     "han": ((0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF)),
 }
 
 # Scripts written without spaces between words: a run is measured in
 # characters there, and in words everywhere else.
 _CHARACTER_SCRIPTS = frozenset({"han", "kana", "hangul", "thai", "lao", "myanmar", "khmer"})
+
+# The kana long vowel mark. It is a letter only right after a kana; on its own
+# or repeated it is a dash, commonly used to draw separator lines.
+_LONG_VOWEL_MARK = "\u30fc"
 
 # Scripts each language is written in, keyed by primary language subtag.
 # Languages absent from this table are assumed to use the Latin script; an
@@ -204,6 +211,14 @@ def _script_of(char: str) -> Optional[str]:
     return None
 
 
+def _is_decorative_mark(text: str, index: int) -> bool:
+    """True for a long vowel mark that does not directly follow a kana."""
+    if text[index] != _LONG_VOWEL_MARK:
+        return False
+    previous = text[index - 1] if index else ""
+    return not previous or previous == _LONG_VOWEL_MARK or _script_of(previous) != "kana"
+
+
 def language_scripts(language: Optional[str]) -> FrozenSet[str]:
     """Scripts a language is written in, or an empty set when it is unknown."""
     code = get_language_code(language)
@@ -238,6 +253,9 @@ def _runs(text: str, scripts: FrozenSet[str]):
     in_word = False
     character_based = bool(scripts & _CHARACTER_SCRIPTS)
     for i, ch in enumerate(text):
+        if _is_decorative_mark(text, i):
+            in_word = False
+            continue
         if ch.isalpha() or _script_of(ch) is not None:
             script = _script_of(ch)
             if script in scripts:
@@ -276,7 +294,8 @@ def _normalize_for_echo(text: str) -> str:
 
 
 def _letter_count(text: str) -> int:
-    return sum(1 for ch in text if ch.isalpha())
+    return sum(1 for i, ch in enumerate(text)
+               if ch.isalpha() and not _is_decorative_mark(text, i))
 
 
 def _allowed_words(allowed_terms: Optional[Iterable[str]]) -> FrozenSet[str]:
