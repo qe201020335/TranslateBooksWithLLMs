@@ -97,8 +97,8 @@ _CJK_CSS_RE = re.compile(r'[぀-ゟ゠-ヿ一-鿿가-힯㐀-䶿]')
 CJK_SCRIPT_CODES: FrozenSet[str] = frozenset({"zh", "ja", "ko"})
 
 # Code-shaped inputs that resolve to a CJK script. `get_language_code` returns
-# None for "Chinese (Traditional)", "zh-Hans", "zh-Hant" and "zh-TW" (its
-# regional map only holds the two Portuguese variants), hence this extra layer.
+# None for codes outside its map ("cmn", "yue", "jpn", "kor"), hence this extra
+# layer.
 #
 # The plan (§3.3) phrases the rules as "starts with zh / cmn / yue", etc. Prefix
 # matching is deliberately narrowed here to *exact primary subtags* of

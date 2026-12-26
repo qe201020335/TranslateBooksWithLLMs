@@ -93,6 +93,23 @@ def test_get_language_code_strips_locale_suffix(locale, expected):
     assert get_language_code(locale) == expected
 
 
+@pytest.mark.parametrize("name,expected", [
+    ("Chinese (Simplified)", "zh"),
+    ("Traditional Chinese", "zh"),
+    ("Japanese (Formal)", "ja"),
+    ("Canadian French", "fr"),
+    ("Persian (Farsi)", "fa"),
+    ("Portuguese (Brazil)", "pt-BR"),
+])
+def test_get_language_code_resolves_qualified_names(name, expected):
+    assert get_language_code(name) == expected
+
+
+@pytest.mark.parametrize("name", ["Chinese to English", "Javanese", "Germanic"])
+def test_get_language_code_does_not_guess(name):
+    assert get_language_code(name) is None
+
+
 def test_get_language_code_unknown_returns_none():
     assert get_language_code("Klingon") is None
     assert get_language_code("") is None

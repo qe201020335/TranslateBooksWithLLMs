@@ -18,6 +18,7 @@ RTL-specific concerns (CSS, page-progression-direction) remain in rtl_support.
 from __future__ import annotations
 
 import os
+import re
 from typing import Callable, Dict, Iterator, Optional
 
 from lxml import etree
@@ -109,6 +110,8 @@ LANGUAGE_NAME_TO_CODE: Dict[str, str] = {**_RTL_NAME_TO_CODE, **_LTR_NAME_TO_COD
 # Pre-computed set of valid output codes for membership tests.
 _KNOWN_CODES = set(LANGUAGE_NAME_TO_CODE.values())
 
+_NAME_WORD_RE = re.compile(r"[^\W\d_]+")
+
 XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace"
 XML_LANG_ATTR = f"{{{XML_NAMESPACE}}}lang"
 
@@ -120,11 +123,16 @@ def get_language_code(language: Optional[str]) -> Optional[str]:
     returns the full BCP47 tag with region subtag ("pt-BR" / "pt-PT") so
     e-readers apply the correct hyphenation and TTS.
 
+    Qualified names resolve through the language name they contain, unless they
+    name several different languages.
+
     Examples:
         get_language_code("English")  -> "en"
         get_language_code("Spanish")  -> "es"
         get_language_code("Portuguese (Brazil)")  -> "pt-BR"
         get_language_code("Portuguese (Portugal)") -> "pt-PT"
+        get_language_code("Chinese (Simplified)") -> "zh"
+        get_language_code("Canadian French") -> "fr"
         get_language_code("en-US")    -> "en"
         get_language_code("fr")       -> "fr"
         get_language_code("Klingon")  -> None
@@ -150,7 +158,10 @@ def get_language_code(language: Optional[str]) -> Optional[str]:
     if base in LANGUAGE_NAME_TO_CODE:
         return LANGUAGE_NAME_TO_CODE[base]
 
-    return None
+    # Whole words only, so that "Javanese" or "Germanic" never match.
+    codes = {LANGUAGE_NAME_TO_CODE[word] for word in _NAME_WORD_RE.findall(lang_lower)
+             if word in LANGUAGE_NAME_TO_CODE}
+    return codes.pop() if len(codes) == 1 else None
 
 
 def _is_html_root(elem: etree._Element) -> bool:

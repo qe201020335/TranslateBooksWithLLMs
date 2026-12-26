@@ -107,6 +107,11 @@ class TestDetector:
             f"他打开了门。\n{separator}\n风很冷。",
             "Japanese", "Chinese") is None
 
+    def test_qualified_target_name_keeps_the_check_active(self):
+        text = "とてもさむかった。"
+        report = detect_source_residue(text, text, "Japanese", "Chinese (Simplified)")
+        assert report is not None and report.blocking
+
     def test_long_vowel_marks_inside_words_still_count(self):
         text = "スーパーマーケット"
         report = detect_source_residue(text, text, "Japanese", "Chinese")
